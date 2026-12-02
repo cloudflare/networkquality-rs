@@ -5,6 +5,7 @@ use std::fmt::Debug;
 use std::future::Future;
 use std::net::SocketAddr;
 use std::pin::Pin;
+use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use anyhow::bail;
@@ -77,6 +78,21 @@ impl EstablishedConnection {
     }
 }
 
+/// The platform's root certificates in DER form, loaded on first use and kept for the life of the
+/// process.
+///
+/// On macOS each load is a synchronous round trip to `securityd`, and a responsiveness test opens
+/// several TLS connections a second, so loading per connection stalls the runtime worker that is
+/// reading the load connection.
+fn native_roots() -> &'static [Vec<u8>] {
+    static ROOTS: OnceLock<Vec<Vec<u8>>> = OnceLock::new();
+    ROOTS.get_or_init(|| {
+        rustls_native_certs::load_native_certs()
+            .map(|certs| certs.into_iter().map(|cert| cert.to_vec()).collect())
+            .unwrap_or_default()
+    })
+}
+
 #[tracing::instrument(skip(io, time))]
 pub async fn tls_connection(
     conn_type: ConnectionType,
@@ -89,10 +105,8 @@ pub async fn tls_connection(
 
     // Use platform CA certs
     let mut store_builder = X509StoreBuilder::new()?;
-    if let Ok(ca_certs) = rustls_native_certs::load_native_certs() {
-        for root in ca_certs {
-            let _ = store_builder.add_cert(X509::from_der(&root)?);
-        }
+    for root in native_roots() {
+        let _ = store_builder.add_cert(X509::from_der(root)?);
     }
     builder.set_verify_cert_store(store_builder.build())?;
     if insecure_tls() {
