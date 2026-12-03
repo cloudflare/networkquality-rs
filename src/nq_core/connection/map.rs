@@ -43,9 +43,18 @@ impl ConnectionManager {
                     start_h1_conn(domain, timing, io, time, shutdown).await?
                 }
             }
-            ConnectionType::H2 => {
+            ConnectionType::H2(settings) => {
                 let stream = tls_connection(conn_type, &domain, &mut timing, io, time).await?;
-                start_h2_conn(remote_addr, domain, timing, stream, time, shutdown).await?
+                start_h2_conn(
+                    remote_addr,
+                    domain,
+                    settings,
+                    timing,
+                    stream,
+                    time,
+                    shutdown,
+                )
+                .await?
             }
             ConnectionType::H3 => todo!(),
         };

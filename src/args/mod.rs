@@ -99,7 +99,7 @@ impl From<ConnType> for ConnectionType {
         match conn_type {
             ConnType::H1ClearText => ConnectionType::H1 { use_tls: false },
             ConnType::H1 => ConnectionType::H1 { use_tls: true },
-            ConnType::H2 => ConnectionType::H2,
+            ConnType::H2 => ConnectionType::h2(),
             ConnType::H3 => ConnectionType::H3,
         }
     }

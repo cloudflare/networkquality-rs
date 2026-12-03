@@ -22,7 +22,7 @@ use tracing::{Instrument, debug, error, info, warn};
 
 use crate::nq_core::body::NqBody;
 use crate::nq_core::util::ByteStream;
-use crate::nq_core::{ConnectionTiming, ConnectionType, ResponseFuture, Time};
+use crate::nq_core::{ConnectionTiming, ConnectionType, Http2Settings, ResponseFuture, Time};
 
 pub type TlsStream = tokio_boring::SslStream<Box<dyn ByteStream>>;
 
@@ -107,7 +107,7 @@ pub async fn tls_connection(
             bail!("cannot create tls connection if `use_tls: false`")
         }
         ConnectionType::H1 { use_tls: true } => b"\x08http/1.1",
-        ConnectionType::H2 => b"\x02h2",
+        ConnectionType::H2(_) => b"\x02h2",
         ConnectionType::H3 => b"\x02h3",
     };
 
@@ -176,12 +176,17 @@ pub async fn start_h1_conn(
 pub async fn start_h2_conn(
     addr: SocketAddr,
     domain: String,
+    settings: Http2Settings,
     mut timing: ConnectionTiming,
     io: impl ByteStream,
     time: &dyn Time,
     shutdown: CancellationToken,
 ) -> anyhow::Result<EstablishedConnection> {
-    let (dispatch, connection) = http2::handshake(TokioExecutor, TokioIo::new(io)).await?;
+    let (dispatch, connection) = http2::Builder::new(TokioExecutor)
+        .initial_stream_window_size(settings.initial_stream_window_size)
+        .initial_connection_window_size(settings.initial_connection_window_size)
+        .handshake(TokioIo::new(io))
+        .await?;
     timing.set_application(time.now());
 
     debug!("finished h2 handshake");

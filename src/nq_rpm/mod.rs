@@ -110,7 +110,7 @@ impl Default for ResponsivenessConfig {
             trimmed_mean_percent: 0.95,
             std_tolerance: 0.05,
             max_loaded_connections: 16,
-            conn_type: ConnectionType::H2,
+            conn_type: ConnectionType::h2(),
             determine_load_only: false,
             upload_bytes_per_request: DEFAULT_UPLOAD_BYTES_PER_REQUEST,
             on_connection_error: ConnectionErrorPolicy::default(),
@@ -654,7 +654,7 @@ impl Responsiveness {
         shutdown: CancellationToken,
     ) -> anyhow::Result<()> {
         let client = ThroughputClient::download()
-            .new_connection(ConnectionType::H2)
+            .new_connection(ConnectionType::h2())
             .scoped_headers(self.config.scoped_headers.clone());
 
         let inflight_body_fut = client.send(
