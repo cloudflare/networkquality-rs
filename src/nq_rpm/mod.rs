@@ -321,6 +321,7 @@ impl Responsiveness {
             capacity: self.capacity,
             rpm: self.rpm,
             self_probe_latencies: self.self_probe_results.http,
+            foreign_probe_results: self.foreign_probe_results,
             loaded_connections: loads,
             failed_connections: self.failed_connections,
             duration: now.duration_since(self.start),
@@ -771,7 +772,7 @@ async fn report_err(event_tx: mpsc::Sender<Event>, f: impl Future<Output = anyho
     }
 }
 
-#[derive(Default)]
+#[derive(Default, Debug)]
 pub struct ForeignProbeResults {
     connect: TimeSeries,
     secure: TimeSeries,
@@ -955,6 +956,12 @@ pub struct ResponsivenessResult {
     /// number is indistinguishable from a real one once it leaves this crate.
     pub rpm: Option<f64>,
     pub self_probe_latencies: TimeSeries,
+    /// Handshake and request timings of the probes sent on fresh connections.
+    ///
+    /// Unlike [`Self::self_probe_latencies`], these don't wait behind the data
+    /// a load-generating connection already has in flight, so they show the
+    /// latency other traffic sees on the loaded path.
+    pub foreign_probe_results: ForeignProbeResults,
     pub loaded_connections: Vec<LoadedConnection>,
     pub average_goodput_series: TimeSeries,
     /// Load-generating connections that terminated early with an error. A
