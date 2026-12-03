@@ -20,7 +20,7 @@ mod util;
 pub use self::{
     body::{BodyEvent, InflightBody, NqBody},
     connection::{
-        ConnectionManager, ConnectionTiming, ConnectionType, EstablishedConnection,
+        ConnectionManager, ConnectionTiming, ConnectionType, EstablishedConnection, Http2Settings,
         set_insecure_tls,
     },
     network::Network,

@@ -105,8 +105,8 @@ impl CloudflareAimResults {
         let body = serde_json::to_string(&results).unwrap();
 
         let response = Client::default()
-            .new_connection(crate::nq_core::ConnectionType::H2)
-            .new_connection(crate::nq_core::ConnectionType::H2)
+            .new_connection(crate::nq_core::ConnectionType::h2())
+            .new_connection(crate::nq_core::ConnectionType::h2())
             .headers(headers)
             .method("POST")
             .send(

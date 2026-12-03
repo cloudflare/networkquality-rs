@@ -143,7 +143,7 @@ pub async fn run(cli_config: RpmArgs, show_progress: bool) -> anyhow::Result<()>
         trimmed_mean_percent: cli_config.trimmed_mean_percent,
         std_tolerance: cli_config.std_tolerance,
         max_loaded_connections: cli_config.max_loaded_connections,
-        conn_type: ConnectionType::H2,
+        conn_type: ConnectionType::h2(),
         determine_load_only: false,
         upload_bytes_per_request: cli_config.upload_bytes_per_request,
         on_connection_error: cli_config.on_connection_error.into(),
@@ -333,7 +333,7 @@ pub async fn get_rpm_config(
     ));
 
     let client = Client::default()
-        .new_connection(ConnectionType::H2)
+        .new_connection(ConnectionType::h2())
         .method("GET")
         .scoped_headers(scoped_headers);
 

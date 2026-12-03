@@ -293,7 +293,7 @@ impl PacketLoss {
     ) -> anyhow::Result<()> {
         let oneshot_res = self.load_generator.new_loaded_connection(
             direction,
-            ConnectionType::H2,
+            ConnectionType::h2(),
             network,
             time,
             shutdown,

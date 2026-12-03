@@ -19,8 +19,8 @@ pub enum ConnectionType {
         /// enable tls for this HTTP/1.1 connection.
         use_tls: bool,
     },
-    /// Create an HTTP/2 connection.
-    H2,
+    /// Create an HTTP/2 connection with the given settings.
+    H2(Http2Settings),
     /// Create an HTTP/3 connection.
     H3,
 }
@@ -30,6 +30,26 @@ impl ConnectionType {
     pub fn h1() -> ConnectionType {
         ConnectionType::H1 { use_tls: true }
     }
+
+    /// Creates an HTTP/2 connection type with hyper's default settings.
+    pub fn h2() -> ConnectionType {
+        ConnectionType::H2(Http2Settings::default())
+    }
+}
+
+/// HTTP/2 flow-control settings for a connection.
+///
+/// The stream window caps how much of a single download can be in flight per
+/// round trip, so a test on few connections over a long or fast path may need
+/// it raised to reach the link's capacity.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Http2Settings {
+    /// Initial receive window of each stream, in bytes. `None` keeps hyper's
+    /// default.
+    pub initial_stream_window_size: Option<u32>,
+    /// Initial receive window of the whole connection, in bytes. `None` keeps
+    /// hyper's default.
+    pub initial_connection_window_size: Option<u32>,
 }
 
 /// Timing stats for the establishment of a connection. All durations
