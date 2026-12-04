@@ -1,15 +1,21 @@
 // Copyright (c) 2023-2024 Cloudflare, Inc.
 // Licensed under the BSD-3-Clause license found in the LICENSE file or at https://opensource.org/licenses/BSD-3-Clause
 
+#[cfg(feature = "tls-boring")]
+mod boring;
 mod http;
 mod map;
+mod tls;
 
 use std::time::Duration;
 
 use crate::nq_core::Timestamp;
 
-pub use self::http::{EstablishedConnection, set_insecure_tls};
+#[cfg(feature = "tls-boring")]
+pub use self::boring::{BoringConnector, set_insecure_tls};
+pub use self::http::EstablishedConnection;
 pub use self::map::ConnectionManager;
+pub use self::tls::{Alpn, BoxFuture, TlsConnect, TlsHandshake, TlsVersion};
 
 /// The L7 type of a connection.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

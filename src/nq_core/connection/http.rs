@@ -5,12 +5,7 @@ use std::fmt::Debug;
 use std::future::Future;
 use std::net::SocketAddr;
 use std::pin::Pin;
-use std::sync::atomic::{AtomicBool, Ordering};
 
-use anyhow::bail;
-use boring::ssl::{SslConnector, SslMethod, SslVerifyMode, SslVersion};
-use boring::x509::X509;
-use boring::x509::store::X509StoreBuilder;
 use http::header::HOST;
 use http::{HeaderValue, Request, Response};
 use hyper::body::Incoming;
@@ -22,26 +17,7 @@ use tracing::{Instrument, debug, error, info, warn};
 
 use crate::nq_core::body::NqBody;
 use crate::nq_core::util::ByteStream;
-use crate::nq_core::{ConnectionTiming, ConnectionType, ResponseFuture, Time};
-
-pub type TlsStream = tokio_boring::SslStream<Box<dyn ByteStream>>;
-
-/// Process-wide switch to skip TLS certificate verification. Off by default.
-///
-/// This exists only to allow testing against servers presenting self-signed
-/// certificates (e.g. a local `wrangler dev` speed-test server). It must never
-/// be enabled against production endpoints.
-static INSECURE_TLS: AtomicBool = AtomicBool::new(false);
-
-/// Enable or disable skipping TLS certificate verification globally.
-pub fn set_insecure_tls(insecure: bool) {
-    INSECURE_TLS.store(insecure, Ordering::Relaxed);
-}
-
-/// Whether TLS certificate verification is currently being skipped.
-pub fn insecure_tls() -> bool {
-    INSECURE_TLS.load(Ordering::Relaxed)
-}
+use crate::nq_core::{ConnectionTiming, ResponseFuture, Time};
 
 /// An [`EstablishedConnection`] contains the connection's timing and a handle
 /// to send HTTP requests with.
@@ -75,64 +51,6 @@ impl EstablishedConnection {
     pub fn drop_send_request(&mut self) {
         self.send_request = None;
     }
-}
-
-#[tracing::instrument(skip(io, time))]
-pub async fn tls_connection(
-    conn_type: ConnectionType,
-    domain: &str,
-    timing: &mut ConnectionTiming,
-    io: impl ByteStream,
-    time: &dyn Time,
-) -> anyhow::Result<TlsStream> {
-    let mut builder = SslConnector::builder(SslMethod::tls())?;
-
-    // Use platform CA certs
-    let mut store_builder = X509StoreBuilder::new()?;
-    if let Ok(ca_certs) = rustls_native_certs::load_native_certs() {
-        for root in ca_certs {
-            let _ = store_builder.add_cert(X509::from_der(&root)?);
-        }
-    }
-    builder.set_verify_cert_store(store_builder.build())?;
-    if insecure_tls() {
-        debug!("TLS certificate verification disabled (insecure mode)");
-        builder.set_verify(SslVerifyMode::NONE);
-    } else {
-        builder.set_verify(SslVerifyMode::PEER);
-    }
-
-    let alpn: &[u8] = match conn_type {
-        ConnectionType::H1 { use_tls: false } => {
-            bail!("cannot create tls connection if `use_tls: false`")
-        }
-        ConnectionType::H1 { use_tls: true } => b"\x08http/1.1",
-        ConnectionType::H2 => b"\x02h2",
-        ConnectionType::H3 => b"\x02h3",
-    };
-
-    builder.set_alpn_protos(alpn)?;
-    let config = builder.build().configure()?;
-
-    let ssl_stream = tokio_boring::connect(config, domain, Box::new(io) as Box<dyn ByteStream>)
-        .await
-        .map_err(|e| anyhow::anyhow!("unable to create tls stream: {e}"))?;
-
-    timing.set_secure(time.now());
-
-    // Normalize the TLS handshake time to the number of round-trips the
-    // negotiated version takes (draft-ietf-ippm-responsiveness-09 §5.3).
-    // TLS 1.3 completes in 1 round-trip, TLS 1.2 in 2. Default to 1.
-    let tls_round_trips = match ssl_stream.ssl().version2() {
-        Some(SslVersion::TLS1_3) => 1,
-        Some(SslVersion::TLS1_2) => 2,
-        _ => 1,
-    };
-    timing.set_tls_round_trips(tls_round_trips);
-
-    debug!(tls_round_trips, "created tls connection");
-
-    Ok(ssl_stream)
 }
 
 #[tracing::instrument(skip(io, time, shutdown))]

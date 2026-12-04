@@ -20,13 +20,16 @@ mod util;
 pub use self::{
     body::{BodyEvent, InflightBody, NqBody},
     connection::{
-        ConnectionManager, ConnectionTiming, ConnectionType, EstablishedConnection,
-        set_insecure_tls,
+        Alpn, BoxFuture, ConnectionManager, ConnectionTiming, ConnectionType,
+        EstablishedConnection, TlsConnect, TlsHandshake, TlsVersion,
     },
     network::Network,
     scoped_headers::ScopedHeaders,
     time::{Time, Timestamp, TokioTime},
-    util::{OneshotResult, ResponseFuture, oneshot_result},
+    util::{ByteStream, OneshotResult, ResponseFuture, oneshot_result},
 };
+
+#[cfg(feature = "tls-boring")]
+pub use self::connection::{BoringConnector, set_insecure_tls};
 
 pub use anyhow::Result;
