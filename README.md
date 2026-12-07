@@ -159,6 +159,30 @@ The main modules are:
 - The remaining modules implement CLI arguments, commands, reporting, and AIM score
   submission.
 
+## TLS connectors
+
+`cf-mach` makes TLS connections through the `TlsConnect` trait in `nq_core`. The
+default `tls-boring` feature adds `BoringConnector`, which uses BoringSSL with the
+platform CA certificates. `TokioNetwork::new` uses this connector.
+
+To use a different TLS library, turn off the default features:
+
+```toml
+[dependencies]
+cf-mach = { version = "0.4", default-features = false }
+```
+
+Then implement `TlsConnect` and give your connector to
+`TokioNetwork::with_tls_connector`:
+
+```rust
+let network = TokioNetwork::with_tls_connector(time, shutdown, Arc::new(MyConnector));
+```
+
+Without `tls-boring`, the build does not need CMake or Clang. The `cli` feature,
+the `mach` binary and the `nq_packetloss` module need `tls-boring`.
+`tests/tls_connector.rs` has an example connector that uses rustls.
+
 # Releasing
 
 Releases are cut from `main` by GitHub Actions. The version in `Cargo.toml` is the source of truth, and every release publishes prebuilt `mach` binaries to [GitHub Releases](https://github.com/cloudflare/networkquality-rs/releases).
