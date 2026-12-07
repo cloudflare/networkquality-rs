@@ -120,7 +120,7 @@ pub(crate) fn server_name(host: &str) -> &str {
 }
 
 /// Makes sure that the server accepted the protocol that the connection
-/// needs. HTTP/2 over TLS requires ALPN `h2` (RFC 9113, section 3.2).
+/// needs. HTTP/2 over TLS requires ALPN `h2` (RFC 9113 §3.2).
 /// HTTP/1.1 does not require ALPN, so no ALPN result is correct for it.
 pub(crate) fn check_alpn(offered: Alpn, accepted: Option<Alpn>) -> anyhow::Result<()> {
     match (offered, accepted) {
