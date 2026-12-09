@@ -89,10 +89,8 @@ pub async fn tls_connection(
 
     // Use platform CA certs
     let mut store_builder = X509StoreBuilder::new()?;
-    if let Ok(ca_certs) = rustls_native_certs::load_native_certs() {
-        for root in ca_certs {
-            let _ = store_builder.add_cert(X509::from_der(&root)?);
-        }
+    for root in rustls_native_certs::load_native_certs().certs {
+        let _ = store_builder.add_cert(X509::from_der(&root)?);
     }
     builder.set_verify_cert_store(store_builder.build())?;
     if insecure_tls() {
