@@ -8,7 +8,7 @@ use tokio::sync::RwLock;
 
 use crate::nq_core::{
     ConnectionManager, ConnectionTiming, ConnectionType, EstablishedConnection, Network, NqBody,
-    OneshotResult, ResponseFuture, Time, Timestamp, oneshot_result,
+    OneshotResult, ResponseFuture, Time, Timestamp, TlsConnect, oneshot_result,
 };
 use http::{Request, Response};
 use hyper::body::Incoming;
@@ -23,9 +23,22 @@ pub struct TokioNetwork {
 }
 
 impl TokioNetwork {
+    /// Creates a network whose TLS connections use BoringSSL.
+    #[cfg(feature = "tls-boring")]
     pub fn new(time: Arc<dyn Time>, shutdown: CancellationToken) -> Self {
         Self {
             inner: TokioNetworkInner::new(time, shutdown),
+        }
+    }
+
+    /// Creates a network whose TLS connections use `tls`.
+    pub fn with_tls_connector(
+        time: Arc<dyn Time>,
+        shutdown: CancellationToken,
+        tls: Arc<dyn TlsConnect>,
+    ) -> Self {
+        Self {
+            inner: TokioNetworkInner::with_tls_connector(time, shutdown, tls),
         }
     }
 }
@@ -122,8 +135,19 @@ pub struct TokioNetworkInner {
 }
 
 impl TokioNetworkInner {
+    /// Creates a network whose TLS connections use BoringSSL.
+    #[cfg(feature = "tls-boring")]
     pub fn new(time: Arc<dyn Time>, shutdown: CancellationToken) -> Self {
-        let connections: Arc<ConnectionManager> = Default::default();
+        Self::with_tls_connector(time, shutdown, Arc::new(crate::nq_core::BoringConnector))
+    }
+
+    /// Creates a network whose TLS connections use `tls`.
+    pub fn with_tls_connector(
+        time: Arc<dyn Time>,
+        shutdown: CancellationToken,
+        tls: Arc<dyn TlsConnect>,
+    ) -> Self {
+        let connections = Arc::new(ConnectionManager::new(tls));
 
         tokio::spawn({
             let connections = Arc::clone(&connections);
