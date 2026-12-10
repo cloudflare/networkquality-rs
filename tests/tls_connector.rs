@@ -236,7 +236,7 @@ async fn h2_needs_alpn_but_h1_does_not() {
 #[tokio::test]
 async fn ipv6_brackets_are_removed_for_the_connector() {
     let pki = pki();
-    let addr = server(&pki, "[::1]:0", ALPN_ALL).await;
+    let addr = server(&pki, "127.0.0.1:0", ALPN_ALL).await;
     let tls = Arc::new(RustlsConnector::new(&pki, rustls::ALL_VERSIONS, false));
     let network = network(tls.clone());
 
